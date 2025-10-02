@@ -1,0 +1,80 @@
+﻿@using LMS.Blazor.Client.Models
+@using Microsoft.AspNetCore.Authorization
+@using System.ComponentModel.DataAnnotations
+@using System.Text.Json
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@attribute [Authorize(Roles = "Teacher")]
+@page "/courses/{courseId:int}/modules/create"
+
+
+<AuthorizeView Context="authContext" Roles="Teacher">
+    <Authorized>
+        <h3>@($"Skapa ny modul för kurs: {Course?.Name} ({Course?.Starts:d} - {Course?.Ends:d})")</h3>
+        <ModuleForm 
+            FormModel="@formModel"
+                    OnValidSubmit="@OnSubmit"
+            CourseId="CourseId"
+            />
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <div class="alert alert-danger mt-3">@errorMessage</div>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [Inject] private IApiService _apiService { get; set; } = default!;
+    [Inject] private NavigationManager _navigationManager { get; set; } = default!;
+    [Inject] private CourseStateService _courseState { get; set; } = default!;
+    [Parameter] public int CourseId { get; set; }
+    private CourseDto? Course { get; set; }
+    private ModuleFormModel formModel = new();
+    private string? errorMessage;
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        Course = _courseState.Course;
+    }
+    private async Task<Result<bool>> HandleValidSubmit()
+    {
+        var module = new ModuleCreateDto
+            {
+                Name = formModel.Name,
+                Description = formModel.Description,
+                StartsAt = formModel.StartsAt,
+                EndsAt = formModel.EndsAt
+            };
+        try
+        {
+            await _apiService.PostAsync($"api/courses/{CourseId}/module", module);
+            return Result<bool>.Ok(true);
+        }
+        catch(Exception ex)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(ex.Message);
+                var detail = doc.RootElement.GetProperty("detail").GetString();
+                return Result<bool>.Fail(detail ?? "An error occurred.");
+            }
+            catch
+            {
+                return Result<bool>.Fail("An error occurred.");
+            }
+        }
+    }
+
+    private async Task OnSubmit()
+    {
+        var result = await HandleValidSubmit();
+        if (result.Success)
+        {
+            _navigationManager.NavigateTo($"/courses/{CourseId}/modules");
+        }
+        else
+        {
+            errorMessage = result.ErrorMessage;
+        }
+    }
+}

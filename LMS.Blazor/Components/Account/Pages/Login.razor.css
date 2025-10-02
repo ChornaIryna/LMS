@@ -1,0 +1,15 @@
+﻿.login-form {
+    width: 95vw;
+    height: 80vh;
+    position: relative;
+    -webkit-justify-content: inherit;
+    justify-content: inherit;
+    padding-top: 10vh;
+}
+.lms-login-form {
+    max-width: 30rem;
+}
+
+.lms-section_login_body{
+    padding-inline: 2rem;
+}

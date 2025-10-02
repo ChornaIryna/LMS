@@ -1,0 +1,69 @@
+using LMS.API.Extensions;
+using LMS.API.Services;
+using LMS.Infrastructure.Data;
+using LMS.Services;
+using Microsoft.AspNetCore.Identity;
+
+namespace LMS.API;
+
+public class Program
+{
+    public static void Main(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.ConfigureSql(builder.Configuration);
+        builder.Services.ConfigureControllers();
+
+        builder.Services.AddRepositories();
+        builder.Services.AddServiceLayer();
+
+        builder.Services.ConfigureAuthentication(builder.Configuration);
+        builder.Services.ConfigureIdentity();
+
+        builder.Services.AddHostedService<DataSeedHostingService>();
+        builder.Services.AddAutoMapper(cfg => cfg.AddProfile<MapperProfile>());
+        builder.Services.ConfigureCors();
+        builder.Services.ConfigureOpenApi();
+
+        if (builder.Environment.IsDevelopment())
+        {
+            builder.Services.AddSingleton<IEmailSender<ApplicationUser>, FakeEmailSender>();
+        }
+        else
+        {
+            //  riktiga e-postkonfiguration här,
+        }
+
+
+        var app = builder.Build();
+
+
+        // Configure the HTTP request pipeline.
+        app.ConfigureExceptionHandler();
+
+        if (app.Environment.IsDevelopment())
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI(opt =>
+            {
+                opt.SwaggerEndpoint("/swagger/v1/swagger.json", "v1");
+            });
+
+            app.UseCors("AllowAll");
+        }
+        else
+        {
+            app.UseCors();
+        }
+
+        app.UseHttpsRedirection();
+
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapControllers();
+
+        app.Run();
+    }
+}
